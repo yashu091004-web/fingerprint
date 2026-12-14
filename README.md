@@ -1,31 +1,46 @@
-# fp-bench
+# visitor counter test
 
-A small local test bench for [`@fingerprintjs/fingerprintjs`](https://github.com/fingerprintjs/fingerprintjs) (v5.3.0).
+A static page that says "hello bitches", logs every visit, and an admin-only page to see them.
+Built to test how the site scales and how usable it is.
 
-```bash
-npm install
-npm run dev      # http://localhost:5173
+- `/` (index.html): the public page. On load it computes a FingerprintJS visitor ID and logs one visit.
+- `/admin` (admin.html): admin dashboard, locked with an admin key. It shows total visits, unique visitors,
+  today, last hour, visits per day and the latest 200 visits (time, visitor ID, IP, country, browser/OS,
+  language, timezone, screen, referrer). It refreshes every 10 s.
+
+## Backend
+
+Supabase project `fp-bench` (`rtidyyhiyhksjlgtvjfk`). The browser only talks to three SQL functions:
+
+| function | who | does |
+|---|---|---|
+| `log_visit(p jsonb)` | anyone | inserts one row into `public.visits`; IP and country come from the request headers |
+| `admin_stats(p_key, p_limit)` | admin key only | counts, visits per day, latest rows |
+| `admin_clear(p_key, p_only_loadtest)` | admin key only | deletes load-test rows (or all rows) |
+
+The `visits` table has row level security with no policies, so the public key cannot read or change it directly.
+Only a SHA-256 hash of the admin key is stored, in `private.admin_key`. The key itself is not in this repo.
+
+To change the admin key, run this in the Supabase SQL editor:
+
+```sql
+update private.admin_key set key_hash = encode(extensions.digest('NEW-KEY', 'sha256'), 'hex');
 ```
 
-## What's on the page
+## Run
 
-| Section | What it shows |
-|---|---|
-| 01 Result | `visitorId`, confidence, load/get time, error count. Copy, or download as JSON |
-| 02 Self-checks | 14 assertions against the public API (hash reproducible, order-independent, two agents agree, ...) |
-| 03 Stability | Builds a fresh agent N times and reports which components changed |
-| 04 Across visits | Keeps each run in localStorage and diffs against the previous one |
-| 05 Components | All 42 sources. Untick rows to drop them and see the recomputed `hashComponents()` ID |
-| 06 Timing | Per-source duration (hover a bar for details) |
-| 07 Canvas | The two images the canvas source draws |
-| 08 Raw output | `componentsToDebugString()`, ready for a bug report |
+```
+npm install
+npm run dev        # http://localhost:5173  and  /admin.html
+npm run build      # static files in dist/
+```
 
-`monitoring: false` is set, so the library makes no network requests.
+## Load test
 
-## Things worth trying
+```
+npm run loadtest                                   # 500 visits, 25 at a time
+npm run loadtest -- 2000 100                       # 2000 visits, 100 at a time
+npm run loadtest -- 500 50 https://fingerprints-seven.vercel.app/   # also fetch the page each time
+```
 
-- Reload a few times. Section 04 should keep saying "same".
-- Open the page in a private window and compare the ID with the normal window.
-- Try another browser (Chrome vs Firefox vs Edge). Expect different IDs.
-- Change the zoom level, move the window to another monitor, or toggle dark mode, then reload and see what changes in 04.
-- Run Stability with 25 runs.
+Load-test rows are tagged and can be removed with **Clear load-test rows** on the admin page.

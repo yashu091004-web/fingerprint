@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "loadtest": "node scripts/loadtest.mjs"
   },
   "dependencies": {
-    "@fingerprintjs/fingerprintjs": "^5.3.0"
+    "@fingerprintjs/fingerprintjs": "^5.3.0",
+    "@vercel/analytics": "^2.0.1"
   },
   "devDependencies": {
     "vite": "^8.4.2"

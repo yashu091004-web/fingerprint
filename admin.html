@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>visitors · admin</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        --bg: #f4f1ea; --surface: #ffffff; --line: #e3ded3; --grid: #efefef;
+        --text: #191919; --text-2: #666666; --series: #257de0;
+        --bad: #dc3c3d; --tag: #ebe6da;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111111; --surface: #191919; --line: #2e2e2e; --grid: #383838;
+          --text: #efefef; --text-2: #9c9c9c; --series: #338ced;
+          --bad: #eb6263; --tag: #2a2a2a;
+          color-scheme: dark;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 60px; }
+      header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+      h1 { font-size: 20px; margin: 0; flex: 1; }
+      h2 { font-size: 15px; margin: 0 0 12px; }
+      .mono { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; }
+      .muted { color: var(--text-2); }
+      button, input {
+        font: inherit; border-radius: 6px; border: 1px solid var(--line);
+        background: var(--surface); color: var(--text); padding: 7px 12px;
+      }
+      button { cursor: pointer; }
+      button.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+      button:disabled { opacity: .5; cursor: default; }
+      label.toggle { display: inline-flex; gap: 6px; align-items: center; color: var(--text-2); }
+
+      .login { max-width: 360px; margin: 18vh auto 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
+      .login form { display: flex; gap: 8px; margin-top: 14px; }
+      .login input { flex: 1; }
+      .err { color: var(--bad); margin: 10px 0 0; min-height: 1.4em; }
+
+      .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+      .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+      .tile .k { color: var(--text-2); font-size: 12.5px; }
+      .tile .v { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+      .tile .s { color: var(--text-2); font-size: 12px; }
+
+      .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+      .card__head { display: flex; align-items: baseline; gap: 10px; }
+      .card__head h2 { flex: 1; }
+
+      .chart { position: relative; }
+      .chart svg { display: block; width: 100%; height: 220px; overflow: visible; }
+      .chart .gridline { stroke: var(--grid); stroke-width: 1; }
+      .chart .axis { fill: var(--text-2); font-size: 11px; }
+      .chart .bar { fill: var(--series); }
+      .chart .hit { fill: transparent; cursor: default; }
+      .chart .hit:hover + .bar, .chart .bar.on { opacity: .8; }
+      .tip {
+        position: absolute; pointer-events: none; background: var(--text); color: var(--bg);
+        border-radius: 6px; padding: 6px 9px; font-size: 12px; white-space: nowrap; transform: translate(-50%, -100%);
+      }
+
+      .tablewrap { overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; white-space: nowrap; }
+      th { color: var(--text-2); font-weight: 500; font-size: 12.5px; position: sticky; top: 0; background: var(--surface); }
+      td.ua { white-space: normal; min-width: 160px; }
+      .tag { background: var(--tag); border-radius: 4px; padding: 1px 6px; font-size: 11.5px; color: var(--text-2); }
+      .new { font-size: 11.5px; color: var(--text-2); }
+    </style>
+  </head>
+  <body>
+    <section class="login" id="login" hidden>
+      <h2>Admin</h2>
+      <p class="muted" style="margin:0">Enter the admin key to see visitors.</p>
+      <form id="login-form">
+        <input id="key" type="password" autocomplete="current-password" placeholder="admin key" required />
+        <button class="primary" type="submit">Open</button>
+      </form>
+      <p class="err" id="login-err"></p>
+    </section>
+
+    <div class="wrap" id="dash" hidden>
+      <header>
+        <h1>Visitors</h1>
+        <span class="muted" id="updated"></span>
+        <label class="toggle"><input type="checkbox" id="auto" checked /> auto-refresh 10s</label>
+        <button id="refresh">Refresh</button>
+        <button id="clear-lt" title="Delete rows sent by the load-test script">Clear load-test rows</button>
+        <button id="logout">Log out</button>
+      </header>
+
+      <div class="tiles">
+        <div class="tile"><div class="k">Total visits</div><div class="v" id="t-total">—</div><div class="s" id="t-total-s"></div></div>
+        <div class="tile"><div class="k">Unique visitors</div><div class="v" id="t-unique">—</div><div class="s">by browser fingerprint</div></div>
+        <div class="tile"><div class="k">Visits today</div><div class="v" id="t-today">—</div><div class="s">since 00:00 UTC</div></div>
+        <div class="tile"><div class="k">Last hour</div><div class="v" id="t-hour">—</div><div class="s">&nbsp;</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2>Visits per day</h2><span class="muted">last 14 days, UTC</span></div>
+        <div class="chart" id="chart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card__head"><h2>Recent visits</h2><span class="muted" id="recent-n"></span></div>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>time</th><th>visitor</th><th>ip</th><th>country</th><th>browser · os</th>
+                <th>language</th><th>timezone</th><th>screen</th><th>referrer</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/admin.js"></script>
+  </body>
+</html>
