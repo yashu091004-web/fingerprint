@@ -20,8 +20,9 @@ const logTimes = []
 const errors = new Map()
 let done = 0
 
-function fail(what, err) {
-  const k = `${what}: ${err}`
+function fail(what, e) {
+  // Node's fetch hides the network reason in e.cause (ECONNRESET, ETIMEDOUT, ...)
+  const k = `${what}: ${e.message}${e.cause ? ` (${e.cause.code ?? e.cause.message})` : ''}`
   errors.set(k, (errors.get(k) ?? 0) + 1)
 }
 
@@ -34,7 +35,7 @@ async function oneVisit(i) {
       if (!res.ok) throw new Error(res.status)
       pageTimes.push(performance.now() - t)
     } catch (e) {
-      fail('page', e.message)
+      fail('page', e)
     }
   }
   const t = performance.now()
@@ -57,7 +58,7 @@ async function oneVisit(i) {
     if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 80)}`)
     logTimes.push(performance.now() - t)
   } catch (e) {
-    fail('log_visit', e.message)
+    fail('log_visit', e)
   }
   done++
   if (done % Math.max(1, Math.floor(total / 10)) === 0) process.stdout.write(`  ${done}/${total}\n`)
